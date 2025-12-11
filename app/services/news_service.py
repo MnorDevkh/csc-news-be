@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 
 from app.db.models.news_model import News
 from app.schemas.news_schema import NewsCreate, NewsUpdate
+from app.utils.slugify import slugify
 
 class NewsService:
     def __init__(self, db: Session):
@@ -20,8 +21,9 @@ class NewsService:
     def create(self, obj_in: NewsCreate, user_id: int) -> News:
         db_obj = News(
             title=obj_in.title,
+            slug=slugify(obj_in.title),
             content=obj_in.content,
-            user_id=user_id
+            author_id=user_id
         )
         self.db.add(db_obj)
         self.db.commit()

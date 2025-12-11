@@ -48,17 +48,17 @@ async def register(
     *,
     db: Session = Depends(get_db),
     user_in: UserCreate
-) -> Any:
-    """
-    Register new user
-    """
+):
     user_service = UserService(db)
+
+    # Check if user exists
     user = user_service.get_by_email(user_in.email)
     if user:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="The user with this email already exists in the system",
         )
-        
-    user = user_service.create(user_in)
+
+    # Create new user
+    user = user_service.create_user(user_in)
     return user
