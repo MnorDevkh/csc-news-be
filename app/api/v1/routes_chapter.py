@@ -9,25 +9,27 @@ from app.deps import get_client_ip
 from app.schemas.chapter_schema import ChapterSchema, ChapterCreate, ChapterUpdate
 
 from app.services import chapter_service, verse_service
-router = APIRouter(tags=["Bible"])
+router = APIRouter()
 
-@router.get("/chapters", response_model=List[ChapterSchema])
+@router.get("")
 async def list_chapters(
     skip: int = 0,
     limit: int = 100,
     bible_id: Optional[UUID] = None,
+    language: Optional[str] = None,
+    order_by: str = "chapter_number",
     db: Session = Depends(get_db)
 ):
-    return await chapter_service.get_chapters(db, skip=skip, limit=limit, bible_id=bible_id)
+    return await chapter_service.get_chapters(db, skip=skip, limit=limit, bible_id=bible_id, language=language, order_by=order_by)
 
-@router.get("/chapters/{chapter_id}", response_model=ChapterSchema)
+@router.get("/{chapter_id}", response_model=ChapterSchema)
 async def get_chapter(
     chapter_id: UUID,
     db: Session = Depends(get_db)
 ):
     return await chapter_service.get_chapter(db, chapter_id)
 
-@router.post("/chapters", response_model=ChapterSchema, status_code=status.HTTP_201_CREATED)
+@router.post("", response_model=ChapterSchema, status_code=status.HTTP_201_CREATED)
 async def create_chapter(
     payload: ChapterCreate,
     request: Request,
@@ -36,7 +38,7 @@ async def create_chapter(
     ip = get_client_ip(request)
     return await chapter_service.create_chapter(db, payload, client_ip=ip)
 
-@router.put("/chapters/{chapter_id}", response_model=ChapterSchema)
+@router.put("/{chapter_id}", response_model=ChapterSchema)
 async def update_chapter(
     chapter_id: UUID,
     payload: ChapterUpdate,
@@ -46,7 +48,7 @@ async def update_chapter(
     ip = get_client_ip(request)
     return await chapter_service.update_chapter(db, chapter_id, payload, client_ip=ip)
 
-@router.delete("/chapters/{chapter_id}")
+@router.delete("/{chapter_id}")
 async def delete_chapter(
     chapter_id: UUID,
     request: Request,

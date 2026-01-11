@@ -1,6 +1,7 @@
 from typing import List, Optional
+import math
 from fastapi import HTTPException, status
-from sqlalchemy import select
+from sqlalchemy import select, func
 from sqlalchemy.orm import Session, selectinload
 from uuid import UUID
 
@@ -10,27 +11,40 @@ from app.utils.audit_utils import stamp_create, stamp_update, stamp_delete
 from app.utils.slugify import slugify
 
 
-async def get_articles(db: Session, skip: int = 0, limit: int = 100) -> List[Article]:
-    result = await db.execute(
-        select(Article).options(selectinload(Article.category)).filter(Article.del_yn == 'n').offset(skip).limit(limit)
-    )
-    return result.scalars().all()
+async def get_articles(db: Session, skip: int = 0, limit: int = 100):
+    query = select(Article).options(selectinload(Article.category)).filter(Article.del_yn == 'N')
+    count_query = select(func.count()).select_from(Article).filter(Article.del_yn == 'N')
+    total_elements = (await db.execute(count_query)).scalar() or 0
+    result = await db.execute(query.offset(skip).limit(limit))
+    return {
+        "items": result.scalars().all(),
+        "page_index": (skip // limit) + 1 if limit > 0 else 1,
+        "page_size": limit,
+        "total_pages": math.ceil(total_elements / limit) if limit > 0 else 0,
+        "total_elements": total_elements
+    }
 
 
 async def get_article_by_id(db: Session, article_id: UUID) -> Optional[Article]:
     result = await db.execute(
-        select(Article).options(selectinload(Article.category)).filter(Article.id == article_id, Article.del_yn == 'n')
+        select(Article).options(selectinload(Article.category)).filter(Article.id == article_id, Article.del_yn == 'N')
     )
     return result.scalars().first()
 
-async def get_articale_by_category(db: Session, category_id: UUID, skip: int = 0, limit: int = 100) -> List[Article]:
-    result = await db.execute(
-        select(Article).options(selectinload(Article.category))
-        .filter(Article.category_id == category_id, Article.del_yn == 'n')
-        .offset(skip)
-        .limit(limit)
-    )
-    return result.scalars().all()
+async def get_articale_by_category(db: Session, category_id: UUID, skip: int = 0, limit: int = 100):
+    query = select(Article).options(selectinload(Article.category)).filter(Article.category_id == category_id, Article.del_yn == 'N')
+    count_query = select(func.count()).select_from(Article).filter(Article.category_id == category_id, Article.del_yn == 'N')
+    
+    total_elements = (await db.execute(count_query)).scalar() or 0
+    result = await db.execute(query.offset(skip).limit(limit))
+    
+    return {
+        "items": result.scalars().all(),
+        "page_index": (skip // limit) + 1 if limit > 0 else 1,
+        "page_size": limit,
+        "total_pages": math.ceil(total_elements / limit) if limit > 0 else 0,
+        "total_elements": total_elements
+    }
 
 
 async def get_article_by_slug(db: Session, slug: str) -> Optional[Article]:

@@ -1,26 +1,46 @@
 from typing import List, Optional
 from uuid import UUID
+import math
 from fastapi import HTTPException, status
-from sqlalchemy import select
+from sqlalchemy import select, func
 from sqlalchemy.orm import Session, selectinload
 
+from app.db.models.chapter_modal import Chapter
+from app.db.models.bible_model import Bible
 from app.db.models.verse_model import Verse
 from app.schemas.verse_schema import VerseCreate, VerseUpdate
 from app.utils.audit_utils import stamp_create, stamp_update, stamp_delete
 
 
-async def get_verses(db: Session, skip: int = 0, limit: int = 100, chapter_id: Optional[UUID] = None) -> List[Verse]:
-    query = select(Verse).options(selectinload(Verse.chapter)).filter(Verse.del_yn == 'n')
+async def get_verses(db: Session, skip: int = 0, limit: int = 100, chapter_id: Optional[UUID] = None, language: Optional[str] = None, order_by: str = "verse_number"):
+    query = select(Verse).options(selectinload(Verse.chapter).selectinload(Chapter.bible)).filter(Verse.del_yn == 'N')
+    count_query = select(func.count()).select_from(Verse).filter(Verse.del_yn == 'N')
+    
     if chapter_id:
         query = query.filter(Verse.chapter_id == chapter_id)
+        count_query = count_query.filter(Verse.chapter_id == chapter_id)
+    
+    if language:
+        query = query.join(Verse.chapter).join(Chapter.bible).filter(Bible.language == language)
+        count_query = count_query.join(Verse.chapter).join(Chapter.bible).filter(Bible.language == language)
         
+    if order_by and hasattr(Verse, order_by):
+        query = query.order_by(getattr(Verse, order_by))
+        
+    total_elements = (await db.execute(count_query)).scalar() or 0
     result = await db.execute(query.offset(skip).limit(limit))
-    return result.scalars().all()
+    return {
+        "items": result.scalars().all(),
+        "page_index": (skip // limit) + 1 if limit > 0 else 1,
+        "page_size": limit,
+        "total_pages": math.ceil(total_elements / limit) if limit > 0 else 0,
+        "total_elements": total_elements
+    }
 
 
 async def get_verse(db: Session, verse_id: UUID) -> Optional[Verse]:
     result = await db.execute(
-        select(Verse).options(selectinload(Verse.chapter)).filter(Verse.id == verse_id, Verse.del_yn == 'n')
+        select(Verse).options(selectinload(Verse.chapter).selectinload(Chapter.bible)).filter(Verse.id == verse_id, Verse.del_yn == 'N')
     )
     verse = result.scalars().first()
     if not verse:

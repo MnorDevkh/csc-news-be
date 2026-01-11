@@ -32,9 +32,9 @@ app.include_router(routes_users.router, prefix="/api/v1/users", tags=["Users"])
 app.include_router(routes_articles.router, prefix="/api/v1/articles", tags=["Articles"])
 app.include_router(routes_categorise.router, prefix="/api/v1/categories", tags=["Categories"])
 app.include_router(routes_auth.router, prefix="/api/v1/auths", tags=["auth"])
-app.include_router(routes_bible.router, prefix="/api/v1", tags=["Bible"])
-app.include_router(routes_chapter.router, prefix="/api/v1", tags=["Chapters"])
-app.include_router(routes_verse.router, prefix="/api/v1", tags=["Verses"])
+app.include_router(routes_bible.router, prefix="/api/v1/bibles", tags=["Bible"])
+app.include_router(routes_chapter.router, prefix="/api/v1/chapters", tags=["Chapters"])
+app.include_router(routes_verse.router, prefix="/api/v1/verses", tags=["Verses"])
 
 
 @app.get("/", tags=["Root"])
