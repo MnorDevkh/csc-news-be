@@ -1,26 +1,48 @@
 from typing import List, Optional
 from uuid import UUID
+import math
 from fastapi import HTTPException, status
-from sqlalchemy import select
+from sqlalchemy import select, func
 from sqlalchemy.orm import Session, selectinload
 
 from app.db.models.chapter_modal import Chapter
+from app.db.models.bible_model import Bible
 from app.schemas.chapter_schema import ChapterCreate, ChapterUpdate
 from app.utils.audit_utils import stamp_create, stamp_update, stamp_delete
 
 
-async def get_chapters(db: Session, skip: int = 0, limit: int = 100, bible_id: Optional[UUID] = None) -> List[Chapter]:
-    query = select(Chapter).options(selectinload(Chapter.bible)).filter(Chapter.del_yn == 'n')
+async def get_chapters(db: Session, skip: int = 0, limit: int = 100, bible_id: Optional[UUID] = None, language: Optional[str] = None, order_by: str = "chapter_number"):
+    query = select(Chapter).options(selectinload(Chapter.bible)).filter(Chapter.del_yn == 'N')
+    count_query = select(func.count()).select_from(Chapter).filter(Chapter.del_yn == 'N')
+
     if bible_id:
         query = query.filter(Chapter.bible_id == bible_id)
+        count_query = count_query.filter(Chapter.bible_id == bible_id)
     
+    if language:
+        query = query.join(Chapter.bible).filter(Bible.language == language)
+        count_query = count_query.join(Chapter.bible).filter(Bible.language == language)
+    
+    if order_by and hasattr(Chapter, order_by):
+        query = query.order_by(getattr(Chapter, order_by))
+    
+    total_elements = (await db.execute(count_query)).scalar() or 0
     result = await db.execute(query.offset(skip).limit(limit))
-    return result.scalars().all()
+    return {
+        "items": result.scalars().all(),
+        "page_index": (skip // limit) + 1 if limit > 0 else 1,
+        "page_size": limit,
+        "total_pages": math.ceil(total_elements / limit) if limit > 0 else 0,
+        "total_elements": total_elements
+    }
 
 
 async def get_chapter(db: Session, chapter_id: UUID) -> Optional[Chapter]:
     result = await db.execute(
-        select(Chapter).options(selectinload(Chapter.bible)).filter(Chapter.id == chapter_id, Chapter.del_yn == 'n')
+        select(Chapter).options(
+            selectinload(Chapter.bible),
+            selectinload(Chapter.verses)
+        ).filter(Chapter.id == chapter_id, Chapter.del_yn == 'N')
     )
     chapter = result.scalars().first()
     if not chapter:

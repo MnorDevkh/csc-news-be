@@ -1,6 +1,7 @@
+import math
 from fastapi import HTTPException, status
-from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy import select, func
+from sqlalchemy.orm import Session, selectinload
 from app.db import models
 from app.schemas.category_schema import CategoryCreate
 from app.db.models.category_model import Category
@@ -35,18 +36,24 @@ async def create_category(db: Session, category: CategoryCreate):
 
 
 async def get_categories(db: Session, skip: int = 0, limit: int = 100):
-    result = await db.execute(
-        select(models.Category)
-        .filter(models.Category.del_yn == 'n')
-        .offset(skip)
-        .limit(limit)
-    )
-    return result.scalars().all()
+    query = select(models.Category).filter(models.Category.del_yn == 'N')
+    count_query = select(func.count()).select_from(models.Category).filter(models.Category.del_yn == 'N')
+    
+    total_elements = (await db.execute(count_query)).scalar() or 0
+    result = await db.execute(query.offset(skip).limit(limit))
+    
+    return {
+        "items": result.scalars().all(),
+        "page_index": (skip // limit) + 1 if limit > 0 else 1,
+        "page_size": limit,
+        "total_pages": math.ceil(total_elements / limit) if limit > 0 else 0,
+        "total_elements": total_elements
+    }
 
 
 async def get_category(db: Session, category_id: str):
     result = await db.execute(
-        select(models.Category).filter(models.Category.id == category_id, models.Category.del_yn == 'n')
+        select(models.Category).options(selectinload(models.Category.children)).filter(models.Category.id == category_id, models.Category.del_yn == 'N')
     )
     category = result.scalars().first()
     if not category:

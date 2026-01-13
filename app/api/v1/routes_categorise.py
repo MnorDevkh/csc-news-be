@@ -15,7 +15,7 @@ async def create_category(category: category_schema.CategoryCreate, db: Session 
     return new_category
 
 
-@router.get("/", response_model=List[category_schema.CategoryBase])
+@router.get("/")
 async def read_categories(skip: int = 0, limit: int = 100, db: Session = Depends(get_db)):
     categories = await category_service.get_categories(db, skip=skip, limit=limit)
     return categories

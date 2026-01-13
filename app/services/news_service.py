@@ -2,6 +2,7 @@
 News service for business logic operations
 """
 from typing import List, Optional
+import math
 from sqlalchemy.orm import Session
 
 from app.db.models.news_model import News
@@ -15,8 +16,17 @@ class NewsService:
     def get(self, id: int) -> Optional[News]:
         return self.db.query(News).filter(News.id == id).first()
 
-    def get_multi(self, skip: int = 0, limit: int = 100) -> List[News]:
-        return self.db.query(News).offset(skip).limit(limit).all()
+    def get_multi(self, skip: int = 0, limit: int = 100):
+        query = self.db.query(News)
+        total_elements = query.count()
+        items = query.offset(skip).limit(limit).all()
+        return {
+            "items": items,
+            "page_index": (skip // limit) + 1 if limit > 0 else 1,
+            "page_size": limit,
+            "total_pages": math.ceil(total_elements / limit) if limit > 0 else 0,
+            "total_elements": total_elements
+        }
 
     def create(self, obj_in: NewsCreate, user_id: int) -> News:
         db_obj = News(

@@ -12,7 +12,7 @@ from app.db.models.user_model import User
 
 router = APIRouter()
 
-@router.get("/", response_model=List[News])
+@router.get("/")
 async def list_news(
     db: Session = Depends(get_db),
     skip: int = 0,

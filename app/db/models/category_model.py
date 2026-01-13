@@ -19,5 +19,5 @@ class Category(BaseCommonModel):
     meta_description = Column(Text, nullable=True)
     meta_keywords = Column(String(255), nullable=True)
 
-    parent = relationship("Category", remote_side=[id])
-
+    parent = relationship("Category", remote_side=[id], back_populates="children")
+    children = relationship("Category", back_populates="parent", cascade="all, delete-orphan")

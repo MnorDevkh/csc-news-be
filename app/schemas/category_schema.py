@@ -1,4 +1,4 @@
-from typing import Optional
+from typing import Optional, List
 from datetime import datetime
 from pydantic import BaseModel
 from uuid import UUID
@@ -37,3 +37,4 @@ class CategoryUpdate(CategoryBase):
 
 class CategorySchema(CategoryBase):
     id: UUID
+    children: Optional[List['CategorySchema']] = None
